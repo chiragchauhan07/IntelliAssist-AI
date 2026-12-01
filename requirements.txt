@@ -1,0 +1,20 @@
+# Python 3.11+ (Streamlit 1.67 supports Python 3.11 and newer)
+pymupdf==1.26.3
+python-docx==1.1.2
+scikit-learn==1.5.2
+sentence-transformers==5.2.0
+faiss-cpu==1.16.0
+
+# Keep the LangChain integrations on the current LangChain 1.x API line.
+langchain-community==0.4.2
+langchain-core==1.8.5
+langchain-google-genai==4.5.3
+langchain-huggingface==1.2.3
+
+# Official Gemini SDK; protobuf is capped for Streamlit compatibility.
+google-genai==3.6.1
+protobuf>=5.29.5,<7
+streamlit==1.67.0
+
+python-dotenv==1.2.1
+pytest==9.1.1
