@@ -9,3 +9,6 @@ data/
 *.pkl
 .pytest_cache/
 .huggingface/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/

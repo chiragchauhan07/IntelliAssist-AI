@@ -1,34 +1,37 @@
-# Backend Implementation
+# Backend Implementation and Verification
 
 ## Implemented
 
-- `backend/document_processor.py`: extracts PDF pages, TXT text, and DOCX paragraphs; cleans and chunks text with source/page metadata.
-- `backend/embeddings.py`: TF-IDF keyword search and lazy construction of the Hugging Face embedding adapter.
-- `backend/vector_store.py`: FAISS semantic indexing, multi-document additions, search, and source-based removal.
-- `backend/rag_pipeline.py`: hybrid retrieval, grounded LangChain prompt, Gemini response, and source references.
-- `backend/ai_features.py`: official Google Gen AI SDK calls for summaries, sentiment, and intent.
-- `backend/config.py`: shared model and chunk settings.
+- The existing extraction, chunking, TF-IDF, BERT embedding, FAISS, hybrid retrieval, citation, summary, sentiment, and intent modules are preserved.
+- `backend/api/main.py` exposes health, per-session upload/list/removal, chat, summary, and analysis routes for the React client.
+- API sessions keep independent in-memory document records and FAISS indices. Per-document IDs are stored in chunk metadata and used for FAISS deletion.
+- Uploads accept PDF, TXT, and DOCX up to 10 MB each. API errors are validated and Gemini provider details are not returned to the browser.
+- The React app and supplied Frogurt/chat-input components are in `frontend/`.
 
-## Dependencies
+## Selected dependencies
 
-`requirements.txt` pins LangChain 1.x integrations, `google-genai` (not the deprecated `google-generativeai`), Streamlit, and `protobuf>=5.29.5,<7`. Verified environment: Python 3.12.4, PyMuPDF 1.26.3, python-docx 1.1.2, scikit-learn 1.5.2, sentence-transformers 5.2.0, faiss-cpu 1.16.0, langchain-community 0.4.2, langchain-core 1.8.5, langchain-google-genai 4.5.3, langchain-huggingface 1.2.3, google-genai 3.6.1, protobuf 6.33.6, Streamlit 1.67.0, python-dotenv 1.2.1, and pytest 9.1.1. `pip check` reported no broken requirements, and the deprecated `google-generativeai` distribution is absent. Gemini 4 Hydrogen is configured centrally as `gemini-4-hydrogen`. BERT model files are downloaded by Sentence Transformers on first use. Gemini needs `GEMINI_API_KEY` from `.env` or the deployment environment.
+The Python environment is Python 3.12.4. Backend versions are pinned in `requirements.txt`: PyMuPDF 1.26.3, python-docx 1.1.2, scikit-learn 1.5.2, sentence-transformers 5.2.0, faiss-cpu 1.16.0, langchain-community 0.4.2, langchain-core 1.8.5, langchain-google-genai 4.5.3, langchain-huggingface 1.2.3, google-genai 3.6.1, protobuf 6.33.6 (`<7`), FastAPI 0.115.14, Uvicorn 0.34.3, python-multipart 0.0.20, httpx 0.28.1, python-dotenv 1.2.1, and pytest 9.1.1. The deprecated `google-generativeai` package is excluded. Streamlit is no longer installed as a direct dependency because the current UI is React.
 
-## Test and use
+The frontend lockfile resolves React/React DOM 19.3.1, Vite 7.3.8, TypeScript 5.9.3, Tailwind CSS and its Vite plugin 4.3.5, Motion 12.43.0, Three.js 0.180.0, Lucide React 0.468.0, React Markdown 10.1.0, and remark-gfm 4.0.1. `npm ci` uses the committed lockfile.
 
-Run `python -m pytest -v` in the project virtual environment. The final run passed all 13 tests. Tests cover PDF/TXT/DOCX extraction, chunking, TF-IDF ranking, FAISS add/search/delete, hybrid retrieval and deduplication, source citations, and Gemini helper behavior with a fake client. The FAISS test fake implements LangChain's `Embeddings` interface. A separate test generates real vectors with `sentence-transformers/all-MiniLM-L6-v2`, verifies matching query/document dimensions, then stores and retrieves a real model vector through FAISS. `compileall` succeeded. Live Gemini was tested separately without printing the key.
+## Test results
 
-The backend is not an HTTP service or Streamlit application yet. Create a document vector store, add the chunks from each uploaded file, build a TF-IDF retriever over all active chunks, then call `answer_question` with both. Remove document chunks with `remove_document(filename)` and rebuild the keyword retriever from the remaining chunks.
+- **Python suite:** `python -m pytest -v` — 19 passed, 0 failed. This includes the original backend tests and API route tests.
+- **Compilation:** `python -m compileall -q backend tests` — passed.
+- **Dependencies:** `python -m pip check` — no broken requirements.
+- **FAISS:** empty search, actual add/search, correct similarity retrieval, delete, and retrieval after delete passed. A second actual index test used the BERT vectors and confirmed matching query/document dimensions.
+- **BERT:** local `sentence-transformers/all-MiniLM-L6-v2` document and query inference passed; dimensions match and a vector retrieved its source through FAISS.
+- **API tests:** health, required session header, PDF/TXT/DOCX and multiple upload handling, unsupported/empty files, session separation, removal, no-document chat, summary/analysis delegation, and safe handling of Gemini errors passed. These route tests mock the index and model where appropriate.
+- **Frontend:** `npm run typecheck` and `npm run build` passed. Vite reports a 1,082.53 kB minified main JS bundle because the 3D mascot and Three.js are included; the build still succeeds.
+- **Live Gemini smoke test:** a Google Gen AI SDK `generate_content` request using `gemini-4-hydrogen` and the local environment key returned text successfully. The key was not printed.
+- **Backend end-to-end workflow:** a generated synthetic PDF uploaded and indexed (HTTP 200); the live Gemini chat completed (HTTP 200) with `falcon.pdf`, page 1 as a source; document removal completed and the session list became empty. Summary and sentiment requests returned HTTP 503 during this run. Intent analysis returned HTTP 200. These intermittent provider failures are exposed by the UI as service errors rather than fake results.
+- **Browser UI:** not completed. The computer-use environment timed out opening the local Vite URL and then stopped because it could not establish the current Chrome URL. Responsive layout, visual mascot states, and browser-console checks therefore remain unverified manually.
 
-## Known limitations and next work
+## Known limitations
 
-No OCR, DOCX table extraction, durable index storage, Streamlit integration, chat history, or deployment is included. `remove_document` uses LangChain FAISS deletion and may rebuild the in-memory index.
-
-## Verification results
-
-- **Tests:** 13 passed, 0 failed (`.venv` Python 3.12.4; `python -m pytest -v`).
-- **Compilation:** `python -m compileall -q backend tests` succeeded.
-- **Dependencies:** `pip check` reported no broken requirements; `protobuf` is 6.33.6 (`<7`); deprecated `google-generativeai` is not installed.
-- **FAISS:** Passed empty search, document addition, correct nearest-document lookup, deletion, retrieval after deletion, and BERT-vector insertion/retrieval with matching index dimensions.
-- **BERT embeddings:** Passed live local inference with `sentence-transformers/all-MiniLM-L6-v2`; document and query vectors had the same non-zero dimension.
-- **Gemini API:** `models.get` succeeded and returned `models/gemini-4-hydrogen`, confirming connectivity and model-ID recognition. `generate_content` returned HTTP 503 `UNAVAILABLE`: “This model is currently experiencing high demand.” Text generation is therefore not confirmed yet. SDK errors are wrapped as `RuntimeError` and covered by a passing test.
-- **Warnings:** LangChain Community emits a deprecation warning because that package is being sunset; FAISS operations passed with the pinned 0.4.2 package.
+- Gemini availability is variable: live text generation and the RAG chat succeeded, while summary and sentiment calls returned 503 in the same workflow. Retry those features when the provider is available.
+- The FAISS index, documents, and API session registry live only in the backend process; a restart clears them. Session IDs are not authentication.
+- Conversation history exists only in browser memory and does not survive a refresh.
+- OCR for scanned PDFs and DOCX table extraction are not implemented.
+- LangChain Community emits an upstream sunset warning while providing the current FAISS adapter.
+- The browser-level check could not be completed in this execution environment.

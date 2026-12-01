@@ -1,38 +1,31 @@
 # IntelliAssist AI
 
-IntelliAssist AI is an academic document assistant. It prepares PDF, TXT, and DOCX content for keyword and semantic search, then uses retrieval-augmented generation (RAG) to answer questions with document sources.
-
-## Problem and objectives
-
-Long documents take time to search and understand. This project demonstrates document extraction, NLP retrieval, embeddings, a FAISS vector index, and grounded Gemini responses in a beginner-friendly system.
+IntelliAssist AI is a document assistant with a React client and a Python API. Upload PDF, TXT, or DOCX files, ask grounded questions, inspect citations, request summaries, or analyse text. Retrieval uses TF-IDF, Hugging Face sentence embeddings, FAISS, and Gemini 4 Hydrogen (`gemini-4-hydrogen`).
 
 ## Features
 
-- Extract PDF, TXT, and DOCX text while retaining PDF page numbers.
-- Split extracted text into overlapping chunks.
-- Retrieve using TF-IDF keywords and BERT-based sentence-transformer embeddings.
-- Store and search semantic vectors with FAISS; support multiple documents and removal.
-- Answer questions with LangChain and Gemini, returning source metadata and declining when retrieval finds no evidence.
-- Generate short, detailed, or section-wise summaries and run sentiment/intent analysis.
-
-## Technology
-
-Python, PyMuPDF, python-docx, scikit-learn, Hugging Face Sentence Transformers (`sentence-transformers/all-MiniLM-L6-v2`), FAISS, LangChain, the official Google Gen AI SDK, and Gemini 4 Hydrogen (`gemini-4-hydrogen`). Streamlit is pinned with protobuf `<7` for the planned UI, which is outside this backend stage.
+- Session-scoped document uploads and removal.
+- Hybrid keyword and semantic retrieval with source citations.
+- Short, detailed, and section-wise summaries.
+- Gemini-based sentiment and intent analysis.
+- Responsive React interface with the supplied Three.js Frogurt mascot.
+- In-memory data: uploaded files and browser chat history are not durable.
 
 ## Project layout
 
 ```text
-backend/                 document processing, retrieval, RAG, AI features
-tests/                   focused backend tests
-.env.example             local configuration template
-PROJECT_PLAN.md          complete project plan copied from the original
+backend/                 document processing, retrieval, AI features, FastAPI API
+frontend/                Vite + React + TypeScript application
+tests/                   backend and API tests
+.env.example             environment variable names and placeholders
+PROJECT_PLAN.md          original plan with the current stack update
 TECHNICAL_DOCUMENTATION.md
 BACKEND_IMPLEMENTATION.md
 ```
 
 ## Setup
 
-Use Python 3.11 or newer. In a terminal at the project root:
+Use Python 3.11+ and a current Node.js release supported by Vite (Node 20.19+ or 22.12+). In the project root, create the Python environment and install backend dependencies:
 
 ```powershell
 python -m venv .venv
@@ -41,14 +34,63 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Set `GEMINI_API_KEY` in `.env`. `GEMINI_MODEL` defaults to `gemini-4-hydrogen`; `EMBEDDING_MODEL`, `CHUNK_SIZE`, and `CHUNK_OVERLAP` also load from `.env`. Alternatively, configure the key as a Streamlit Cloud secret when the UI is added. Never commit `.env` or secrets.
+Set `GEMINI_API_KEY` in the local `.env`. Configuration also reads `GEMINI_MODEL`, `EMBEDDING_MODEL`, `CHUNK_SIZE`, and `CHUNK_OVERLAP`; the Gemini default is `gemini-4-hydrogen`. Never commit `.env` or expose the key to the frontend.
 
-## Using the backend
+Install frontend packages:
 
-The backend is a Python library at this stage; there is no app entry point yet. Call `process_document(path)` to obtain LangChain chunks, add the chunks to `DocumentVectorStore`, build a `TfidfRetriever` over the same chunks, and call `answer_question(question, vector_store, keyword_retriever)`. Summarization and analysis functions are in `backend.ai_features`.
+```powershell
+cd frontend
+npm ci
+cd ..
+```
 
-Run the test suite with `python -m pytest`.
+## Run locally
 
-## Status
+Start the API in one terminal from the project root:
 
-Backend verification results and remaining limitations are recorded in `BACKEND_IMPLEMENTATION.md`. Not yet built: Streamlit pages, chat history, and deployment. The Gemini model setting is centralized in `backend/config.py`.
+```powershell
+.venv\Scripts\python -m uvicorn backend.api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Start the client in another terminal:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Open the URL printed by Vite (normally `http://127.0.0.1:5173`). The API defaults to `http://127.0.0.1:8000`; set `VITE_API_URL` in `frontend/.env.local` only if the API uses another address.
+
+## HTTP API
+
+- `GET /api/health`
+- `POST /api/documents/upload` (multipart field `files`, PDF/TXT/DOCX, 10 MB each)
+- `GET /api/documents`
+- `DELETE /api/documents/{document_id}`
+- `POST /api/chat` (`question`)
+- `POST /api/summarize` (`document_id`, `summary_type`)
+- `POST /api/analyze` (`text`, `analysis_type`)
+
+Every data endpoint requires an `X-Session-ID` header. The client keeps a random session ID in browser local storage. The server stores chunks and the FAISS index in process memory; restarting the API clears them. Conversation history is held only in browser memory.
+
+## Tests and checks
+
+```powershell
+.venv\Scripts\python -m pytest -v
+.venv\Scripts\python -m compileall -q backend tests
+.venv\Scripts\python -m pip check
+cd frontend
+npm run typecheck
+npm run build
+```
+
+Backend test results, real local FAISS and Sentence Transformer checks, the live Gemini result, and the synthetic PDF end-to-end run are recorded in [BACKEND_IMPLEMENTATION.md](BACKEND_IMPLEMENTATION.md). Gemini generation and RAG chat succeeded in the last live run; summary and sentiment returned HTTP 503, so provider availability remains variable.
+
+## Limitations
+
+- Documents and FAISS indices are in memory and are lost on an API restart.
+- Chat history is not stored on the server and is lost on page refresh.
+- The session identifier is not authentication; do not expose this prototype as a production multi-user service.
+- Scanned PDF OCR and DOCX table extraction are not implemented.
+- Gemini 4 Hydrogen live text generation and a document-grounded chat succeeded in the latest checks; summary and sentiment returned HTTP 503 during the same end-to-end run.
+- Deep Search and voice input are intentionally not presented as working features.

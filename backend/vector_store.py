@@ -33,7 +33,18 @@ class DocumentVectorStore:
             return False
         ids = [doc_id for doc_id, doc in self.store.docstore._dict.items()
                if doc.metadata.get("source") == filename]
-        if not ids:
+        return self._remove_ids(ids)
+
+    def remove_document_id(self, document_id: str) -> bool:
+        """Remove chunks belonging to one uploaded API document."""
+        if self.store is None:
+            return False
+        ids = [doc_id for doc_id, doc in self.store.docstore._dict.items()
+               if doc.metadata.get("document_id") == document_id]
+        return self._remove_ids(ids)
+
+    def _remove_ids(self, ids: list[str]) -> bool:
+        if self.store is None or not ids:
             return False
         self.store.delete(ids=ids)
         if not self.store.index_to_docstore_id:

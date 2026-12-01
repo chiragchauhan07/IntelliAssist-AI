@@ -1,5 +1,9 @@
 # **IntelliAssist AI – Complete Project Development Plan**
 
+## Current implementation update (December 2026)
+
+The initial backend and tested RAG modules are preserved. The current application direction supersedes the earlier Streamlit UI proposal: the interface is a Vite + React + TypeScript client in `frontend/`, connected to a FastAPI layer in `backend/api/`. Gemini remains `gemini-4-hydrogen`, configured centrally in `backend/config.py`; Hugging Face Sentence Transformers, FAISS, and TF-IDF remain the retrieval stack. Documents and chat history are session-scoped and in memory. This note records the implementation choice without rewriting the original project objectives below.
+
 **Project Type:** Artificial Intelligence Major Project  
 **Project Category:** Generative AI, NLP and Retrieval-Augmented Generation (RAG)  
 **Deployment Target:** Streamlit Cloud  
